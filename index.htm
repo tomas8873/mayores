@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Senior Launcher</title>
@@ -24,13 +24,22 @@
             user-select: none;
             overflow: hidden;
             background-color: #020617;
+            /* Soporte para áreas seguras de iPhone/Android modernos */
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
         }
         .active-scale:active {
-            transform: scale(0.9);
+            transform: scale(0.95);
         }
         /* Fix para que Lucide renderice correctamente en React dinámico */
         [data-lucide] {
             display: inline-block;
+        }
+        /* Contenedor principal que ocupa toda la pantalla disponible */
+        .app-container {
+            height: 100vh;
+            height: 100dvh; /* Dynamic Viewport Height para móviles */
+            display: flex;
+            flex-direction: column;
         }
     </style>
 </head>
@@ -40,10 +49,7 @@
     <script type="text/babel">
         const { useState, useEffect, useRef } = React;
 
-        // Componente de Icono compatible con Lucide CDN
         const Icon = ({ name, size = 24, className = "", strokeWidth = 2.5 }) => {
-            const iconRef = useRef(null);
-            
             useEffect(() => {
                 if (window.lucide) {
                     window.lucide.createIcons();
@@ -68,7 +74,6 @@
             const [currentTime, setCurrentTime] = useState(new Date());
 
             useEffect(() => {
-                // 1. Manifiesto Dinámico para que sea instalable
                 const manifest = {
                     name: "Senior Launcher",
                     short_name: "Launcher",
@@ -86,12 +91,8 @@
                 link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
                 document.head.appendChild(link);
 
-                // 2. Registro de Service Worker básico para PWA
                 if ('serviceWorker' in navigator) {
-                    const swCode = `
-                        self.addEventListener('install', (e) => self.skipWaiting());
-                        self.addEventListener('fetch', (e) => {});
-                    `;
+                    const swCode = `self.addEventListener('fetch', (e) => {});`;
                     const blob = new Blob([swCode], {type: 'text/javascript'});
                     const swUrl = URL.createObjectURL(blob);
                     navigator.serviceWorker.register(swUrl).catch(err => console.log('SW error:', err));
@@ -119,27 +120,36 @@
             
             const handleWhatsapp = () => {
                 const phone = config.whatsappNumber;
-                const appUrl = phone ? `whatsapp://send?phone=${phone}` : `whatsapp://send`;
-                const webUrl = phone ? `https://wa.me/${phone}` : `https://wa.me/`;
-                
-                window.location.href = appUrl;
-                
-                // Fallback a web si la app no abre en 500ms
+                const url = phone ? `https://wa.me/${phone}` : "whatsapp://send";
+                window.location.href = url;
+            };
+
+            const handleGmail = () => { 
+                window.location.href = "https://mail.google.com/"; 
+            };
+
+            const handleGooglePhotos = () => {
+                window.location.href = "https://photos.google.com/";
+            };
+
+            const handleContacts = () => {
+                // Intento de abrir la app de contactos nativa
+                window.location.href = "content://contacts/people";
+                // Fallback para iOS/Sistemas que no soportan el protocolo anterior
                 setTimeout(() => {
                     if (document.hasFocus()) {
-                        window.location.href = webUrl;
+                        window.location.href = "tel:";
                     }
                 }, 500);
             };
 
-            const BigButton = ({ icon, label, color, onClick, isAi, iconColor = "text-white", style = {} }) => (
+            const BigButton = ({ icon, label, color, onClick, isAi, iconColor = "text-white" }) => (
                 <button
                     onClick={onClick}
-                    style={style}
-                    className={`${color} active-scale transition-transform duration-75 rounded-[2.5rem] flex flex-col items-center justify-center p-4 shadow-xl w-full h-full aspect-square border-4 border-white/20 relative overflow-hidden touch-manipulation`}
+                    className={`${color} active-scale transition-all duration-75 rounded-[2rem] flex flex-col items-center justify-center p-2 shadow-xl w-full h-full border-4 border-white/10 overflow-hidden touch-manipulation`}
                 >
-                    <Icon name={icon} size={70} className={`${iconColor} mb-2`} />
-                    <span className={`${iconColor === 'text-white' ? 'text-white' : 'text-slate-900'} text-xl sm:text-2xl font-black uppercase leading-none text-center`}>
+                    <Icon name={icon} size={50} className={`${iconColor} mb-1 sm:mb-2`} />
+                    <span className={`${iconColor === 'text-white' ? 'text-white' : 'text-slate-900'} text-lg sm:text-2xl font-black uppercase tracking-tighter leading-none text-center`}>
                         {isAi ? `✨ ${label}` : label}
                     </span>
                 </button>
@@ -147,19 +157,20 @@
 
             if (view === 'home') {
                 return (
-                    <div className="min-h-screen bg-slate-950 flex flex-col font-sans select-none">
-                        <div className="bg-slate-900 p-6 text-center shadow-lg relative border-b border-slate-700">
-                            <div className="text-white text-7xl font-black leading-none">{formatTime(currentTime)}</div>
-                            <div className="text-slate-300 text-3xl capitalize font-bold mt-2">{formatDate(currentTime)}</div>
-                            <button onClick={() => setView('settings')} className="absolute top-4 right-4 p-3 text-slate-500 bg-slate-800 rounded-full">
-                                <Icon name="settings" size={30} />
+                    <div className="app-container bg-slate-950 font-sans select-none">
+                        <div className="bg-slate-900 p-4 text-center shadow-lg relative border-b border-slate-800 shrink-0">
+                            <div className="text-white text-6xl font-black leading-none">{formatTime(currentTime)}</div>
+                            <div className="text-slate-400 text-xl capitalize font-bold mt-1">{formatDate(currentTime)}</div>
+                            <button onClick={() => setView('settings')} className="absolute top-2 right-2 p-2 text-slate-500">
+                                <Icon name="settings" size={28} />
                             </button>
                         </div>
-                        <div className="flex-1 p-3 grid grid-cols-2 gap-3 content-center max-w-2xl mx-auto w-full">
+
+                        <div className="flex-1 p-3 grid grid-cols-2 grid-rows-3 gap-3 max-w-2xl mx-auto w-full min-h-0">
                             <BigButton icon="phone" label="Llamar" color="bg-green-700" onClick={() => handleCall('')} />
                             <BigButton icon="message-circle" label="WhatsApp" color="bg-[#25D366]" onClick={handleWhatsapp} />
-                            <BigButton icon="mail" label="Gmail" color="bg-yellow-500" onClick={() => window.location.href="mailto:"} iconColor="text-slate-900" />
-                            <BigButton icon="mic" label="Hablar" color="bg-indigo-600" onClick={() => alert("Asistente de voz configurado.")} isAi />
+                            <BigButton icon="mail" label="Gmail" color="bg-yellow-500" onClick={handleGmail} iconColor="text-slate-900" />
+                            <BigButton icon="mic" label="Hablar" color="bg-indigo-600" onClick={() => alert("Asistente listo.")} isAi />
                             <BigButton icon="grid" label="Menú" color="bg-blue-700" onClick={() => setView('apps')} />
                             <BigButton icon="alert-triangle" label="Ayuda" color="bg-red-700" onClick={() => setView('emergency')} />
                         </div>
@@ -169,17 +180,15 @@
 
             if (view === 'apps') {
                 return (
-                    <div className="min-h-screen bg-slate-50 flex flex-col">
-                        <div className="bg-white p-6 shadow-md flex items-center justify-between border-b-4 border-slate-200">
-                            <h2 className="text-4xl font-black text-slate-900">Aplicaciones</h2>
-                            <button onClick={() => setView('home')} className="p-4 bg-slate-200 rounded-full active:bg-slate-300">
-                                <Icon name="x" size={40} />
-                            </button>
+                    <div className="app-container bg-slate-50">
+                        <div className="bg-white p-4 shadow-md flex items-center justify-between shrink-0">
+                            <h2 className="text-3xl font-black text-slate-900">Aplicaciones</h2>
+                            <button onClick={() => setView('home')} className="p-2 bg-slate-200 rounded-full"><Icon name="x" size={32} /></button>
                         </div>
-                        <div className="flex-1 p-4 grid grid-cols-2 gap-4 content-center max-w-2xl mx-auto w-full">
-                            <BigButton icon="camera" label="Fotos" color="bg-purple-600" onClick={() => alert("Abriendo cámara...")} />
+                        <div className="flex-1 p-4 grid grid-cols-2 grid-rows-2 gap-4 max-w-2xl mx-auto w-full min-h-0">
+                            <BigButton icon="camera" label="Fotos" color="bg-purple-600" onClick={handleGooglePhotos} />
                             <BigButton icon="plus" label="Añadir" color="bg-slate-800" onClick={() => alert("Función próximamente disponible")} />
-                            <BigButton icon="user" label="Agenda" color="bg-orange-600" onClick={() => alert("Abriendo contactos...")} />
+                            <BigButton icon="users" label="Contactos" color="bg-orange-600" onClick={handleContacts} />
                             <BigButton icon="play-circle" label="Música" color="bg-red-600" onClick={() => window.location.href="https://music.youtube.com"} />
                         </div>
                     </div>
@@ -188,21 +197,21 @@
 
             if (view === 'settings') {
                 return (
-                    <div className="min-h-screen bg-slate-50 p-6">
-                        <div className="flex items-center gap-4 mb-10">
-                            <button onClick={() => setView('home')} className="p-4 bg-slate-200 rounded-full"><Icon name="x" size={40} /></button>
-                            <h2 className="text-3xl font-black">Ajustes</h2>
+                    <div className="app-container bg-slate-50 p-6 overflow-y-auto">
+                        <div className="flex items-center justify-between mb-8 shrink-0">
+                            <h2 className="text-3xl font-black text-slate-900">Ajustes</h2>
+                            <button onClick={() => setView('home')} className="p-2 bg-slate-200 rounded-full"><Icon name="x" size={32} /></button>
                         </div>
-                        <div className="space-y-6 max-w-lg mx-auto">
+                        <div className="space-y-6 max-w-lg mx-auto w-full">
                             <div>
-                                <label className="block text-xl font-bold mb-2 text-slate-700">Número de Emergencia (SOS)</label>
-                                <input type="tel" value={config.emergencyNumber} onChange={(e) => setConfig({...config, emergencyNumber: e.target.value})} className="w-full p-5 text-3xl font-bold border-4 border-slate-300 rounded-2xl focus:border-blue-500 outline-none" />
+                                <label className="block text-lg font-bold mb-1 text-slate-700 uppercase">Número SOS</label>
+                                <input type="tel" value={config.emergencyNumber} onChange={(e) => setConfig({...config, emergencyNumber: e.target.value})} className="w-full p-4 text-2xl font-bold border-4 border-slate-300 rounded-xl focus:border-blue-500 outline-none" />
                             </div>
                             <div>
-                                <label className="block text-xl font-bold mb-2 text-slate-700">WhatsApp del Cuidador</label>
-                                <input type="tel" value={config.whatsappNumber} onChange={(e) => setConfig({...config, whatsappNumber: e.target.value})} className="w-full p-5 text-3xl font-bold border-4 border-slate-300 rounded-2xl focus:border-blue-500 outline-none" placeholder="Ej: 34600000000" />
+                                <label className="block text-lg font-bold mb-1 text-slate-700 uppercase">WhatsApp Cuidador</label>
+                                <input type="tel" value={config.whatsappNumber} onChange={(e) => setConfig({...config, whatsappNumber: e.target.value})} className="w-full p-4 text-2xl font-bold border-4 border-slate-300 rounded-xl focus:border-blue-500 outline-none" placeholder="Ej: 34600000000" />
                             </div>
-                            <button onClick={() => setView('home')} className="w-full bg-blue-600 text-white text-3xl font-black py-6 rounded-2xl shadow-xl mt-6 uppercase">Guardar Cambios</button>
+                            <button onClick={() => setView('home')} className="w-full bg-blue-600 text-white text-2xl font-black py-5 rounded-xl shadow-xl uppercase">Guardar</button>
                         </div>
                     </div>
                 );
@@ -210,17 +219,15 @@
 
             if (view === 'emergency') {
                 return (
-                    <div className="min-h-screen bg-red-100 flex flex-col items-center justify-center p-4">
-                        <div className="bg-white p-8 rounded-[3rem] shadow-2xl w-full max-w-lg border-[10px] border-red-600 text-center">
-                            <div className="flex justify-center mb-6">
-                                <Icon name="alert-triangle" size={120} className="text-red-600" />
-                            </div>
-                            <h2 className="text-4xl font-black mb-6 uppercase text-slate-900">¿Llamar a Emergencias?</h2>
-                            <button onClick={() => handleCall(config.emergencyNumber)} className="w-full bg-red-600 text-white text-4xl font-black py-8 rounded-3xl mb-6 flex items-center justify-center gap-4 shadow-lg active:scale-95 transition-transform">
-                                <Icon name="check" size={50} /> SÍ, LLAMAR
+                    <div className="app-container bg-red-100 items-center justify-center p-4">
+                        <div className="bg-white p-6 rounded-[2.5rem] shadow-2xl w-full max-w-sm border-[8px] border-red-600 text-center">
+                            <Icon name="alert-triangle" size={100} className="text-red-600 mx-auto mb-4" />
+                            <h2 className="text-3xl font-black mb-6 uppercase text-slate-900 leading-tight">¿Llamar a Emergencias?</h2>
+                            <button onClick={() => handleCall(config.emergencyNumber)} className="w-full bg-red-600 text-white text-3xl font-black py-6 rounded-2xl mb-4 flex items-center justify-center gap-2 active-scale shadow-lg">
+                                <Icon name="check" size={40} /> SÍ
                             </button>
-                            <button onClick={() => setView('home')} className="w-full bg-slate-200 text-slate-900 text-3xl font-black py-6 rounded-3xl border-4 border-slate-300 uppercase active:scale-95 transition-transform">
-                                No, cancelar
+                            <button onClick={() => setView('home')} className="w-full bg-slate-200 text-slate-900 text-2xl font-black py-4 rounded-2xl border-2 border-slate-300 uppercase active-scale">
+                                No, atrás
                             </button>
                         </div>
                     </div>
